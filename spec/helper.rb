@@ -36,6 +36,11 @@ gemfile = ENV.fetch("BUNDLE_GEMFILE", nil)
 db_adapter ||= gemfile && gemfile[%r{gemfiles/(.*?)/}] && $1 # rubocop:disable Style/PerlBackrefs
 db_adapter ||= "sqlite3"
 
+if db_adapter == "trilogy" && Gem::Version.new("7.1") > Gem::Version.new(ActiveRecord::VERSION::STRING)
+  require "trilogy_adapter/connection"
+  ActiveSupport.on_load(:active_record) { extend TrilogyAdapter::Connection }
+end
+
 config = YAML.load_file("spec/database.yml")
 ActiveRecord::Base.establish_connection config[db_adapter]
 ActiveRecord::Base.logger = Delayed::Worker.logger
@@ -55,7 +60,7 @@ if db_adapter == "mysql2"
   types[:primary_key] = types[:primary_key].sub(" DEFAULT NULL", "")
 end
 
-migration_template = File.open("lib/generators/delayed_job/templates/migration.rb")
+migration_template = File.read("lib/generators/delayed_job/templates/migration.rb")
 
 # need to eval the template with the migration_version intact
 migration_context =
@@ -71,7 +76,7 @@ migration_context =
     end
   end
 
-migration_ruby = ERB.new(migration_template.read).result(migration_context.new.my_binding)
+migration_ruby = ERB.new(migration_template).result(migration_context.new.my_binding)
 eval(migration_ruby) # rubocop:disable Security/Eval
 
 ActiveRecord::Schema.define do
