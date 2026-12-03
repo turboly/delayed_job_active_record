@@ -38,7 +38,8 @@ module Delayed
                           :failed_at, :locked_at, :locked_by, :handler
         end
 
-        scope :by_priority, lambda { order("priority ASC, run_at ASC") }
+        # Keep the SQL string: symbol/hash order args aren't supported on ActiveRecord 3.x
+        scope :by_priority, lambda { order("priority ASC, run_at ASC") } # rubocop:disable Rails/OrderArguments
         scope :min_priority, lambda { where("priority >= ?", Worker.min_priority) if Worker.min_priority }
         scope :max_priority, lambda { where("priority <= ?", Worker.max_priority) if Worker.max_priority }
         scope :for_queues, lambda { |queues = Worker.queues|
@@ -58,7 +59,7 @@ module Delayed
           # remove notes attributes if column doesnt exist
           # so we don't get ActiveModel::UnknownAttributeError (unknown attribute 'notes')
           attributes.delete(:notes) if !attributes.nil? && !respond_to?(:notes)
-          super(attributes)
+          super
         end
 
         def self.set_delayed_job_table_name
